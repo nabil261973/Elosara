@@ -1,1 +1,33 @@
 @import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* شريط تمرير أفقي مخصص وأنيق للجوال والشاشات الصغيرة */
+.custom-horizontal-scrollbar {
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: var(--theme-primary, #f59e0b) rgba(51, 65, 85, 0.25);
+  padding-bottom: 6px;
+}
+
+.custom-horizontal-scrollbar::-webkit-scrollbar {
+  height: 6px;
+  display: block !important;
+}
+
+.custom-horizontal-scrollbar::-webkit-scrollbar-track {
+  background: rgba(148, 163, 184, 0.15);
+  border-radius: 9999px;
+  margin: 0 4px;
+}
+
+.custom-horizontal-scrollbar::-webkit-scrollbar-thumb {
+  background: var(--theme-primary, #f59e0b);
+  border-radius: 9999px;
+  transition: all 0.2s ease;
+}
+
+.custom-horizontal-scrollbar::-webkit-scrollbar-thumb:hover {
+  background: var(--theme-hover, #d97706);
+}

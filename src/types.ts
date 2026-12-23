@@ -6,6 +6,20 @@ export type ProductStatus = 'ACTIVE' | 'PAUSED';
 
 export type OrderStatus = 'PENDING' | 'PREPARING' | 'DELIVERING' | 'COMPLETED' | 'CANCELLED';
 
+export type PaymentMethodType = 'CARD' | 'MADA' | 'APPLE_PAY' | 'CASH';
+
+export interface SavedPaymentInfo {
+  preferredMethod: PaymentMethodType;
+  cardBrand?: 'VISA' | 'MASTERCARD' | 'MADA';
+  cardHolderName?: string;
+  cardNumberMasked?: string;
+  cardLast4?: string;
+  cardExpiry?: string;
+  applePayEmailOrPhone?: string;
+  applePayDeviceName?: string;
+  updatedAt?: string;
+}
+
 export interface UserAccount {
   id: string;
   username: string;
@@ -18,6 +32,7 @@ export interface UserAccount {
   address?: string;
   lat?: number;
   lng?: number;
+  paymentInfo?: SavedPaymentInfo;
   createdAt: string;
 }
 
@@ -113,10 +128,31 @@ export interface Order {
   estimatedDeliveryMinutes?: number; // الوقت التقديري الإجمالي للتوصيل (تحضير + طريق)
   driverLat?: number; // الموقع المباشر المحدث للمندوب أثناء التوصيل
   driverLng?: number;
-  paymentMethod: 'MADA' | 'APPLE_PAY' | 'CASH';
+  paymentMethod: PaymentMethodType;
+  paymentSummary?: string;
+  isGift?: boolean;
+  recipientName?: string;
+  recipientPhone?: string;
+  giftMessage?: string;
   status: OrderStatus;
   notes?: string;
   createdAt: string;
+}
+
+export interface ThemeSettings {
+  presetId: string;
+  primaryColor: string; // اللون الأساسي للهوية (Hex)
+  primaryHoverColor: string; // لون التفاعل والتحويم
+  primaryLightColor?: string; // لون التظليل الشفاف
+  accentColor?: string; // لون التمييز والنجوم
+  borderColor?: string; // لون الإطارات والحدود (Hex)
+  borderWidth?: 'thin' | 'normal' | 'thick'; // سمك وبروز الإطارات
+  borderGlow?: boolean; // تفعيل توهج الإطارات الناعم
+  frameBgColor?: string; // اللون الداخلي للإطارات والحاويات والبطاقات (Hex)
+  textColorPrimary?: string; // لون الخط الرئيسي (العناوين والنصوص الأساسية)
+  textColorSecondary?: string; // لون الخط الفرعي (النصوص الثانوية والوصف)
+  textColorMuted?: string; // لون الخط الخافت (الملاحظات والتواريخ والتلميحات)
+  appearanceMode?: 'dark' | 'light' | 'midnight'; // نمط مظهر التطبيق
 }
 
 export interface PlatformSettings {
@@ -124,6 +160,7 @@ export interface PlatformSettings {
   defaultDeliveryFee: number; // قيمة التوصيل الافتراضية (Default 15 SAR)
   defaultCommissionRate: number; // نسبة عمولة المنصة الافتراضية للموردين (Default 10%)
   baseDeliveryFeeKm: number; // السعر الأساسي للتوصيل لكل كم بعد المسافة الأولى
+  theme?: ThemeSettings; // إعدادات ألوان ومظهر المنصة
 }
 
 export interface Review {
@@ -140,5 +177,23 @@ export interface CartConflictInfo {
   existingVendorName: string;
   newProduct: Product;
   newQuantity: number;
+}
+
+export type PasswordResetStatus = 'PENDING' | 'RESOLVED' | 'REJECTED';
+
+export interface PasswordResetRequest {
+  id: string;
+  userId: string;
+  username: string;
+  name: string;
+  userRole: UserRole;
+  phone?: string;
+  userNote?: string;
+  requestedAt: string;
+  status: PasswordResetStatus;
+  resolvedAt?: string;
+  resolvedBy?: string;
+  adminNotes?: string;
+  tempPassword?: string;
 }
 

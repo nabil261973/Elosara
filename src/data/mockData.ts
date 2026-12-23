@@ -1,10 +1,12 @@
 import { Vendor, Category, Product, Order, Review, UserAccount, PlatformSettings } from '../types';
+import { DEFAULT_THEME } from '../utils/themeUtils';
 
 export const INITIAL_PLATFORM_SETTINGS: PlatformSettings = {
   taxPercentage: 15, // 15% VAT
   defaultDeliveryFee: 15, // 15 SAR base delivery
   defaultCommissionRate: 10, // 10% platform commission on vendors
-  baseDeliveryFeeKm: 1.5 // 1.5 SAR per additional Km
+  baseDeliveryFeeKm: 1.5, // 1.5 SAR per additional Km
+  theme: DEFAULT_THEME
 };
 
 export const INITIAL_USERS: UserAccount[] = [
@@ -242,6 +244,74 @@ export const INITIAL_VENDORS: Vendor[] = [
 ];
 
 export const INITIAL_PRODUCTS: Product[] = [
+  {
+    id: 'prod-honey',
+    vendorId: 'vendor-1',
+    vendorName: 'أسرة أم خالد - المطابخ الشعبية',
+    name: 'عسل طبيعي فاخر',
+    description: 'عسل طبيعي 100% من أجود الأنواع المحلية المضمونة ومقطوف بعناية فائقة.',
+    price: 79,
+    categoryId: 'cat-1',
+    image: 'https://images.unsplash.com/photo-1587049352846-4a222e784d38?auto=format&fit=crop&w=600&q=80',
+    status: 'ACTIVE',
+    stock: 45,
+    unit: 'مرطبان 500 جم',
+    prepTimeMinutes: 15,
+    rating: 4.8,
+    reviewCount: 52,
+    createdAt: '2026-07-28T10:00:00Z'
+  },
+  {
+    id: 'prod-bag',
+    vendorId: 'vendor-1',
+    vendorName: 'أسرة أم خالد - المطابخ الشعبية',
+    name: 'حقيبة يدوية',
+    description: 'حقيبة خوص وكتان منسوجة يدوياً بأيادي سعودية بلمسات أنيقة ومناسبة لكافة الإطلالات.',
+    price: 120,
+    categoryId: 'cat-3',
+    image: 'https://images.unsplash.com/photo-1590874103328-eac38a683ce7?auto=format&fit=crop&w=600&q=80',
+    status: 'ACTIVE',
+    stock: 20,
+    unit: 'حقيبة واحدة',
+    prepTimeMinutes: 30,
+    rating: 4.9,
+    reviewCount: 38,
+    createdAt: '2026-07-28T11:00:00Z'
+  },
+  {
+    id: 'prod-giftbox',
+    vendorId: 'vendor-1',
+    vendorName: 'أسرة أم خالد - المطابخ الشعبية',
+    name: 'صندوق هدايا',
+    description: 'صندوق إهداء خشبي فاخر مزين بحبال قماشية وأزهار مجففة ومجهز للتقديم الفوري.',
+    price: 95,
+    categoryId: 'cat-5',
+    image: 'https://images.unsplash.com/photo-1549465220-1a8b9238cd48?auto=format&fit=crop&w=600&q=80',
+    status: 'ACTIVE',
+    stock: 25,
+    unit: 'صندوق هدايا',
+    prepTimeMinutes: 25,
+    rating: 4.9,
+    reviewCount: 29,
+    createdAt: '2026-07-28T12:00:00Z'
+  },
+  {
+    id: 'prod-candle',
+    vendorId: 'vendor-1',
+    vendorName: 'أسرة أم خالد - المطابخ الشعبية',
+    name: 'شمعة معطرة',
+    description: 'شمعة صويا نباتية فاخرة برائحة العود والفانيليا الطبيعية لإضفاء أجواء دافئة ومريحة.',
+    price: 65,
+    categoryId: 'cat-3',
+    image: 'https://images.unsplash.com/photo-1603006905003-be475563bc59?auto=format&fit=crop&w=600&q=80',
+    status: 'ACTIVE',
+    stock: 35,
+    unit: 'شمعة زجاجية',
+    prepTimeMinutes: 10,
+    rating: 4.7,
+    reviewCount: 22,
+    createdAt: '2026-07-28T13:00:00Z'
+  },
   {
     id: 'prod-101',
     vendorId: 'vendor-1',

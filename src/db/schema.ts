@@ -6,7 +6,7 @@ import {
   boolean,
   jsonb,
 } from 'drizzle-orm/pg-core';
-import { Order } from '../types';
+import { Order, SavedPaymentInfo } from '../types';
 
 export const users = pgTable('users', {
   id: text('id').primaryKey(),
@@ -22,6 +22,7 @@ export const users = pgTable('users', {
   address: text('address'),
   lat: doublePrecision('lat'),
   lng: doublePrecision('lng'),
+  paymentInfo: jsonb('payment_info').$type<SavedPaymentInfo>(),
   createdAt: text('created_at').notNull(),
 });
 
@@ -122,6 +123,11 @@ export const orders = pgTable('orders', {
   driverLng: doublePrecision('driver_lng'),
   notes: text('notes'),
   paymentMethod: text('payment_method').default('MADA'),
+  paymentSummary: text('payment_summary'),
+  isGift: boolean('is_gift').default(false),
+  recipientName: text('recipient_name'),
+  recipientPhone: text('recipient_phone'),
+  giftMessage: text('gift_message'),
   couponCode: text('coupon_code'),
   discountAmount: doublePrecision('discount_amount'),
   createdAt: text('created_at').notNull(),
@@ -160,3 +166,20 @@ export const platformSettingsTable = pgTable('platform_settings', {
   taxPercentage: doublePrecision('tax_percentage').default(15).notNull(),
   baseDeliveryFeeKm: doublePrecision('base_delivery_fee_km').default(2).notNull(),
 });
+
+export const passwordResetRequests = pgTable('password_reset_requests', {
+  id: text('id').primaryKey(),
+  userId: text('user_id').notNull(),
+  username: text('username').notNull(),
+  name: text('name').notNull(),
+  userRole: text('user_role').notNull(),
+  phone: text('phone'),
+  userNote: text('user_note'),
+  requestedAt: text('requested_at').notNull(),
+  status: text('status').default('PENDING').notNull(),
+  resolvedAt: text('resolved_at'),
+  resolvedBy: text('resolved_by'),
+  adminNotes: text('admin_notes'),
+  tempPassword: text('temp_password'),
+});
+

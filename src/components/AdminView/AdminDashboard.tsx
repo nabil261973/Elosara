@@ -1,9 +1,11 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useApp } from '../../context/AppContext';
-import { Vendor, Category } from '../../types';
+import { Vendor, Category, PasswordResetRequest, UserAccount } from '../../types';
 import { AdminRejectModal } from './AdminRejectModal';
 import { AdminCategoryModal } from './AdminCategoryModal';
 import { AdminEditVendorModal } from './AdminEditVendorModal';
+import { AdminResetPasswordModal } from './AdminResetPasswordModal';
+import { AdminThemeSettings } from './AdminThemeSettings';
 import {
   ShieldCheck,
   CheckCircle2,
@@ -35,20 +37,27 @@ import {
   Truck,
   Percent,
   Save,
-  MapPin
+  MapPin,
+  KeyRound,
+  Copy,
+  Palette
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
 interface AdminDashboardProps {
   activeTab: string;
+  onTabChange?: (tab: string) => void;
 }
 
-export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => {
+export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab, onTabChange }) => {
   const {
     vendors,
     categories,
     products,
     orders,
+    users,
+    passwordResetRequests,
+    pendingPasswordResetsCount,
     approveVendor,
     deleteCategory,
     getVisibleProductsForClient,
@@ -61,12 +70,32 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
     reactivateVendor
   } = useApp();
 
+  const [currentTab, setCurrentTab] = useState<string>(activeTab);
+  useEffect(() => {
+    setCurrentTab(activeTab);
+  }, [activeTab]);
+
+  const handleTabSwitch = (tab: string) => {
+    setCurrentTab(tab);
+    if (onTabChange) {
+      onTabChange(tab);
+    }
+  };
+
   const [vendorToReject, setVendorToReject] = useState<Vendor | null>(null);
   const [vendorToEdit, setVendorToEdit] = useState<Vendor | null>(null);
   const [showCategoryModal, setShowCategoryModal] = useState(false);
   const [categoryToEdit, setCategoryToEdit] = useState<Category | null>(null);
   const [vendorSearch, setVendorSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'ALL' | 'APPROVED' | 'PENDING' | 'REJECTED' | 'SUSPENDED'>('ALL');
+
+  // Password reset state
+  const [selectedResetRequest, setSelectedResetRequest] = useState<PasswordResetRequest | null>(null);
+  const [selectedUserForReset, setSelectedUserForReset] = useState<UserAccount | null>(null);
+  const [resetSearch, setResetSearch] = useState('');
+  const [resetStatusFilter, setResetStatusFilter] = useState<'ALL' | 'PENDING' | 'RESOLVED' | 'REJECTED'>('ALL');
+  const [showDirectUserPicker, setShowDirectUserPicker] = useState<boolean>(false);
+  const [directUserSearch, setDirectUserSearch] = useState<string>('');
 
   // Local Form state for Platform Settings
   const [taxPercentage, setTaxPercentage] = useState<number>(platformSettings.taxPercentage);
@@ -131,17 +160,129 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
           </div>
         </div>
 
-        {/* Quick Pending Counter Pill */}
-        {pendingVendors.length > 0 && (
-          <div className="bg-amber-500/10 border border-amber-500/30 text-amber-300 px-3.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 animate-pulse">
-            <Clock className="w-4 h-4 text-amber-400" />
-            <span>يوجد {pendingVendors.length} طلب أسرة قيد المراجعة</span>
-          </div>
-        )}
+        {/* Quick Pending & Alert Counters */}
+        <div className="flex items-center gap-2 flex-wrap">
+          {pendingPasswordResetsCount > 0 && (
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('password-resets')}
+              className="bg-rose-500/20 border-2 border-rose-500/60 text-rose-300 px-3.5 py-1.5 rounded-2xl text-xs font-black flex items-center gap-2 animate-bounce cursor-pointer shadow-lg shadow-rose-950/40 hover:bg-rose-500/30 transition-all"
+            >
+              <KeyRound className="w-4 h-4 text-rose-400" />
+              <span>🔔 {pendingPasswordResetsCount} طلب استعادة مرور جديد!</span>
+              <span className="bg-rose-500 text-slate-950 px-2 py-0.5 rounded-full text-[10px] font-black">
+                معالجة
+              </span>
+            </button>
+          )}
+
+          {pendingVendors.length > 0 && (
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('requests')}
+              className="bg-amber-500/10 border border-amber-500/30 text-amber-300 px-3.5 py-1.5 rounded-2xl text-xs font-bold flex items-center gap-1.5 animate-pulse cursor-pointer hover:bg-amber-500/20 transition-all"
+            >
+              <Clock className="w-4 h-4 text-amber-400" />
+              <span>يوجد {pendingVendors.length} طلب أسرة قيد المراجعة</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {/* Sub-Tab Navigation Bar */}
+      <div className="flex items-center gap-2 overflow-x-auto pb-1 scrollbar-none text-xs">
+        <button
+          onClick={() => handleTabSwitch('requests')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'requests'
+              ? 'bg-sky-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <Clock className="w-4 h-4" />
+          <span>طلبات الموردين ({pendingVendors.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('password-resets')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'password-resets'
+              ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <KeyRound className="w-4 h-4 text-amber-400" />
+          <span>استعادة كلمة المرور</span>
+          {pendingPasswordResetsCount > 0 && (
+            <span className="bg-rose-500 text-white text-[10px] font-black px-2 py-0.5 rounded-full animate-pulse">
+              {pendingPasswordResetsCount}
+            </span>
+          )}
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('categories')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'categories'
+              ? 'bg-sky-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <Tag className="w-4 h-4" />
+          <span>الأقسام ({categories.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('all-vendors')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'all-vendors'
+              ? 'bg-sky-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <Layers className="w-4 h-4" />
+          <span>كافة الموردين ({vendors.length})</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('settings')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'settings'
+              ? 'bg-sky-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <BarChart3 className="w-4 h-4" />
+          <span>إعدادات الرسوم</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('analytics')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'analytics'
+              ? 'bg-sky-500 text-slate-950 shadow-md'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <ShieldCheck className="w-4 h-4" />
+          <span>الحوكمة</span>
+        </button>
+
+        <button
+          onClick={() => handleTabSwitch('theme')}
+          className={`px-3 py-2 rounded-2xl font-bold flex items-center gap-1.5 transition-all whitespace-nowrap cursor-pointer ${
+            currentTab === 'theme'
+              ? 'bg-amber-500 text-slate-950 shadow-md font-black'
+              : 'bg-slate-900 border border-slate-800 text-slate-300 hover:bg-slate-800'
+          }`}
+        >
+          <Palette className="w-4 h-4 text-amber-400" />
+          <span>ألوان ومظهر التطبيق 🎨</span>
+        </button>
       </div>
 
       {/* TAB 1: PENDING VENDOR REQUESTS */}
-      {(activeTab === 'requests' || activeTab === 'overview') && (
+      {(currentTab === 'requests' || currentTab === 'overview') && (
         <div className="space-y-3">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
             <div>
@@ -260,8 +401,256 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
         </div>
       )}
 
+      {/* TAB: PASSWORD RESET REQUESTS */}
+      {currentTab === 'password-resets' && (
+        <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3">
+            <div>
+              <h3 className="font-extrabold text-base text-white flex items-center gap-2">
+                <KeyRound className="w-5 h-5 text-amber-400" />
+                <span>طلبات إعادة تعيين كلمة المرور (العملاء والموردين)</span>
+                {pendingPasswordResetsCount > 0 && (
+                  <span className="bg-rose-500 text-white text-xs px-2.5 py-0.5 rounded-full font-black animate-pulse">
+                    {pendingPasswordResetsCount} جديد
+                  </span>
+                )}
+              </h3>
+              <p className="text-xs text-slate-400">
+                متابعة وإدارة طلبات استعادة الحسابات وتعيين كلمات مرور جديدة فورية مع حفظ السجلات
+              </p>
+            </div>
+
+            {/* Filter buttons & Direct Reset Button */}
+            <div className="flex items-center gap-2 flex-wrap">
+              <div className="flex items-center gap-1.5 bg-slate-900 border border-slate-800 p-1 rounded-2xl text-xs flex-wrap">
+                <button
+                  type="button"
+                  onClick={() => setResetStatusFilter('ALL')}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
+                    resetStatusFilter === 'ALL'
+                      ? 'bg-amber-500 text-slate-950 font-black'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  الكل ({passwordResetRequests.length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetStatusFilter('PENDING')}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
+                    resetStatusFilter === 'PENDING'
+                      ? 'bg-rose-500 text-white font-black'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  قيد الانتظار ({pendingPasswordResetsCount})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetStatusFilter('RESOLVED')}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
+                    resetStatusFilter === 'RESOLVED'
+                      ? 'bg-emerald-500 text-slate-950 font-black'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  تم التعيين ({passwordResetRequests.filter((r) => r.status === 'RESOLVED').length})
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setResetStatusFilter('REJECTED')}
+                  className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer ${
+                    resetStatusFilter === 'REJECTED'
+                      ? 'bg-slate-700 text-slate-200'
+                      : 'text-slate-400 hover:text-white'
+                  }`}
+                >
+                  مرفوضة ({passwordResetRequests.filter((r) => r.status === 'REJECTED').length})
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setShowDirectUserPicker(true)}
+                className="bg-amber-500 hover:bg-amber-400 text-slate-950 px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer"
+                title="تعيين كلمة مرور جديدة لأي عميل أو مورد مباشرة"
+              >
+                <Plus className="w-4 h-4" />
+                <span>تعيين كلمة مرور لمستخدم مباشرة</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Search Bar */}
+          <div className="relative">
+            <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+            <input
+              type="text"
+              value={resetSearch}
+              onChange={(e) => setResetSearch(e.target.value)}
+              placeholder="البحث باسم المستخدم، الاسم الكامل، أو رقم الجوال..."
+              className="w-full bg-slate-900 border border-slate-800 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+            />
+          </div>
+
+          {/* List of Requests */}
+          {(() => {
+            const filteredRequests = passwordResetRequests.filter((r) => {
+              const matchesFilter =
+                resetStatusFilter === 'ALL' || r.status === resetStatusFilter;
+              const matchesSearch =
+                r.username.toLowerCase().includes(resetSearch.toLowerCase()) ||
+                r.name.toLowerCase().includes(resetSearch.toLowerCase()) ||
+                (r.phone && r.phone.includes(resetSearch));
+              return matchesFilter && matchesSearch;
+            });
+
+            if (filteredRequests.length === 0) {
+              return (
+                <div className="bg-slate-900 border border-slate-800 rounded-3xl p-8 text-center space-y-2">
+                  <CheckCircle2 className="w-12 h-12 text-slate-600 mx-auto" />
+                  <h4 className="font-extrabold text-sm text-slate-300">
+                    لا توجد طلبات استعادة تطابق الفلتر الحالي
+                  </h4>
+                  <p className="text-xs text-slate-500">
+                    يمكن للمستخدمين إرسال طلب من شاشة تسجيل الدخول عبر زر "نسيت كلمة المرور".
+                  </p>
+                </div>
+              );
+            }
+
+            return (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                {filteredRequests.map((req) => (
+                  <motion.div
+                    key={req.id}
+                    layout
+                    initial={{ opacity: 0, y: 10 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className={`bg-slate-900 border rounded-3xl p-4 shadow-md space-y-3 flex flex-col justify-between ${
+                      req.status === 'PENDING'
+                        ? 'border-amber-500/50 bg-gradient-to-br from-slate-900 via-slate-900 to-amber-950/20'
+                        : req.status === 'RESOLVED'
+                        ? 'border-emerald-500/30'
+                        : 'border-slate-800 opacity-75'
+                    }`}
+                  >
+                    <div className="space-y-2.5">
+                      <div className="flex items-start justify-between gap-2">
+                        <div className="flex items-center gap-2">
+                          <div className="w-10 h-10 rounded-2xl bg-slate-800 flex items-center justify-center text-amber-400 font-bold border border-slate-700">
+                            <KeyRound className="w-5 h-5" />
+                          </div>
+                          <div>
+                            <div className="flex items-center gap-2">
+                              <h4 className="font-black text-sm text-white">{req.name}</h4>
+                              <span className="text-[11px] font-mono text-slate-400">
+                                @{req.username}
+                              </span>
+                            </div>
+                            <span
+                              className={`inline-block text-[10px] font-bold px-2 py-0.2 rounded-full mt-0.5 border ${
+                                req.userRole === 'VENDOR'
+                                  ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                                  : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                              }`}
+                            >
+                              {req.userRole === 'VENDOR' ? 'أسرة منتجة (مورد)' : 'عميل متسوق'}
+                            </span>
+                          </div>
+                        </div>
+
+                        {/* Status badge */}
+                        <span
+                          className={`text-[10px] font-black px-2.5 py-1 rounded-full border shrink-0 ${
+                            req.status === 'PENDING'
+                              ? 'bg-amber-500/20 text-amber-300 border-amber-500/40 animate-pulse'
+                              : req.status === 'RESOLVED'
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40'
+                              : 'bg-rose-500/20 text-rose-300 border-rose-500/40'
+                          }`}
+                        >
+                          {req.status === 'PENDING'
+                            ? 'قيد الانتظار'
+                            : req.status === 'RESOLVED'
+                            ? 'تم التعيين'
+                            : 'مرفوض'}
+                        </span>
+                      </div>
+
+                      {/* Request Details */}
+                      <div className="bg-slate-950/60 p-2.5 rounded-xl border border-slate-800 space-y-1 text-xs">
+                        {req.phone && (
+                          <div className="flex items-center gap-1.5 text-slate-300 text-[11px]">
+                            <Phone className="w-3.5 h-3.5 text-slate-400" />
+                            <span>الجوال: <strong className="font-mono text-amber-400">{req.phone}</strong></span>
+                          </div>
+                        )}
+                        <div className="flex items-center gap-1.5 text-slate-400 text-[10px]">
+                          <Clock className="w-3.5 h-3.5" />
+                          <span>تاريخ الطلب: {new Date(req.requestedAt).toLocaleString('ar-SA')}</span>
+                        </div>
+                        {req.userNote && (
+                          <div className="text-[11px] text-amber-200/90 pt-1 border-t border-slate-800/80">
+                            <span className="font-bold text-slate-400">ملاحظة المستخدم:</span> "{req.userNote}"
+                          </div>
+                        )}
+                      </div>
+
+                      {/* Resolved details card */}
+                      {req.status === 'RESOLVED' && (
+                        <div className="bg-emerald-950/40 border border-emerald-500/30 p-2.5 rounded-xl text-xs space-y-1 text-emerald-200">
+                          <div className="flex items-center justify-between">
+                            <span className="text-[11px] font-bold">كلمة المرور الجديدة:</span>
+                            <span className="font-mono bg-slate-950 px-2 py-0.5 rounded text-amber-300 font-black border border-emerald-500/30">
+                              {req.tempPassword || '123456'}
+                            </span>
+                          </div>
+                          {req.resolvedBy && (
+                            <div className="text-[10px] text-slate-400">
+                              تم التعيين بواسطة: {req.resolvedBy}
+                            </div>
+                          )}
+                          {req.adminNotes && (
+                            <div className="text-[10px] text-slate-300">
+                              ملاحظات الإدارة: "{req.adminNotes}"
+                            </div>
+                          )}
+                        </div>
+                      )}
+
+                      {req.status === 'REJECTED' && req.adminNotes && (
+                        <div className="bg-rose-950/40 border border-rose-500/30 p-2 rounded-xl text-[11px] text-rose-300">
+                          سبب الرفض: "{req.adminNotes}"
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Actions */}
+                    <div className="pt-2 border-t border-slate-800 flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => setSelectedResetRequest(req)}
+                        className={`flex-1 font-black py-2 px-3 rounded-xl text-xs flex items-center justify-center gap-1.5 shadow-md transition-all active:scale-95 cursor-pointer ${
+                          req.status === 'PENDING'
+                            ? 'bg-amber-500 hover:bg-amber-400 text-slate-950'
+                            : 'bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700'
+                        }`}
+                      >
+                        <KeyRound className="w-3.5 h-3.5" />
+                        <span>{req.status === 'PENDING' ? 'تعيين كلمة المرور الآن' : 'تحديث كلمة المرور'}</span>
+                      </button>
+                    </div>
+                  </motion.div>
+                ))}
+              </div>
+            );
+          })()}
+        </div>
+      )}
+
       {/* TAB 2: CATEGORY MANAGEMENT */}
-      {activeTab === 'categories' && (
+      {currentTab === 'categories' && (
         <div className="space-y-4">
           <div className="flex items-center justify-between border-b border-slate-200 dark:border-slate-800 pb-2">
             <div>
@@ -338,7 +727,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
       )}
 
       {/* TAB 3: ALL VENDORS MANAGEMENT */}
-      {activeTab === 'all-vendors' && (
+      {currentTab === 'all-vendors' && (
         <div className="space-y-4">
           <div className="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-b border-slate-200 dark:border-slate-800 pb-3">
             <div>
@@ -456,7 +845,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
                 </div>
 
                 {/* Admin Control Bar for each Vendor */}
-                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-4 gap-1.5">
+                <div className="pt-2 border-t border-slate-100 dark:border-slate-800 grid grid-cols-2 sm:grid-cols-5 gap-1.5">
                   <button
                     onClick={() => setVendorToEdit(v)}
                     className="bg-sky-600/10 hover:bg-sky-600/20 text-sky-400 border border-sky-500/30 py-1.5 px-2 rounded-xl font-bold flex items-center justify-center gap-1 text-[10px]"
@@ -464,6 +853,36 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
                   >
                     <Edit2 className="w-3 h-3" />
                     <span>تعديل البيانات</span>
+                  </button>
+
+                  <button
+                    onClick={() => {
+                      const vendorUser = users.find(
+                        (u) =>
+                          u.vendorId === v.id ||
+                          u.username.toLowerCase() === v.name.toLowerCase() ||
+                          (u.phone && u.phone === v.phone)
+                      );
+                      if (vendorUser) {
+                        setSelectedUserForReset(vendorUser);
+                      } else {
+                        setSelectedUserForReset({
+                          id: `user-${v.id}`,
+                          username: v.phone || v.name,
+                          password: '',
+                          name: v.name,
+                          role: 'VENDOR',
+                          vendorId: v.id,
+                          phone: v.phone,
+                          createdAt: v.submittedAt,
+                        });
+                      }
+                    }}
+                    className="bg-amber-500/10 hover:bg-amber-500/20 text-amber-300 border border-amber-500/30 py-1.5 px-2 rounded-xl font-bold flex items-center justify-center gap-1 text-[10px]"
+                    title="تغيير كلمة المرور لهذا المورد مباشرة"
+                  >
+                    <KeyRound className="w-3 h-3 text-amber-400" />
+                    <span>كلمة المرور</span>
                   </button>
 
                   <button
@@ -519,16 +938,27 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
       )}
 
       {/* TAB 4: PLATFORM FINANCIAL SETTINGS & COMMISSION CONTROL */}
-      {activeTab === 'settings' && (
+      {currentTab === 'settings' && (
         <div className="space-y-4">
-          <div className="border-b border-slate-800 pb-2">
-            <h3 className="font-extrabold text-base text-white flex items-center gap-2">
-              <Receipt className="w-5 h-5 text-amber-400" />
-              <span>تحديد وإدارة رسوم المنصة، الضرائب، والعمولات</span>
-            </h3>
-            <p className="text-xs text-slate-400">
-              تحديد قيمة ضريبة القيمة المضافة، رسوم التوصيل، ونسبة عمولة المنصة المتفق عليها مع الموردين
-            </p>
+          <div className="border-b border-slate-800 pb-2 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+            <div>
+              <h3 className="font-extrabold text-base text-white flex items-center gap-2">
+                <Receipt className="w-5 h-5 text-amber-400" />
+                <span>تحديد وإدارة رسوم المنصة، الضرائب، والعمولات</span>
+              </h3>
+              <p className="text-xs text-slate-400">
+                تحديد قيمة ضريبة القيمة المضافة، رسوم التوصيل، ونسبة عمولة المنصة المتفق عليها مع الموردين
+              </p>
+            </div>
+
+            <button
+              type="button"
+              onClick={() => handleTabSwitch('theme')}
+              className="bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/40 text-amber-300 hover:text-amber-200 px-3.5 py-2 rounded-2xl text-xs font-black flex items-center gap-2 self-start sm:self-auto transition-all cursor-pointer shadow-sm active:scale-95"
+            >
+              <Palette className="w-4 h-4 text-amber-400" />
+              <span>تخصيص ألوان التطبيق والهوية 🎨</span>
+            </button>
           </div>
 
           <div className="grid grid-cols-1 lg:grid-cols-3 gap-4">
@@ -726,7 +1156,7 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
       )}
 
       {/* TAB 5: GOVERNANCE & ANALYTICS AUDIT */}
-      {activeTab === 'analytics' && (
+      {currentTab === 'analytics' && (
         <div className="space-y-4">
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 text-center text-xs">
             <div className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 p-4 rounded-2xl shadow-sm">
@@ -800,6 +1230,11 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
         </div>
       )}
 
+      {/* TAB 7: THEME & COLOR CUSTOMIZATION */}
+      {currentTab === 'theme' && (
+        <AdminThemeSettings onBackToOverview={() => handleTabSwitch('requests')} />
+      )}
+
       {/* Modals */}
       {vendorToEdit && (
         <AdminEditVendorModal
@@ -823,6 +1258,141 @@ export const AdminDashboard: React.FC<AdminDashboardProps> = ({ activeTab }) => 
             setCategoryToEdit(null);
           }}
         />
+      )}
+
+      {/* Admin Reset Password Modal */}
+      {(selectedResetRequest || selectedUserForReset) && (
+        <AdminResetPasswordModal
+          request={selectedResetRequest}
+          user={selectedUserForReset}
+          onClose={() => {
+            setSelectedResetRequest(null);
+            setSelectedUserForReset(null);
+          }}
+        />
+      )}
+
+      {/* Direct User Picker Modal */}
+      {showDirectUserPicker && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-950/80 backdrop-blur-sm text-right dir-rtl animate-in fade-in duration-200">
+          <div className="bg-slate-900 border border-slate-700 w-full max-w-xl rounded-3xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[90vh] flex flex-col">
+            <div className="flex items-center justify-between border-b border-slate-800 pb-3">
+              <div className="flex items-center gap-2.5">
+                <div className="w-10 h-10 rounded-2xl bg-amber-500/20 text-amber-400 border border-amber-500/40 flex items-center justify-center font-bold">
+                  <KeyRound className="w-5 h-5" />
+                </div>
+                <div>
+                  <h3 className="font-extrabold text-base text-white">
+                    اختيار حساب لإعادة تعيين كلمة المرور
+                  </h3>
+                  <p className="text-xs text-slate-400">
+                    يمكنك تعيين كلمة مرور جديدة فوراً لأي عميل أو مورد مسجل
+                  </p>
+                </div>
+              </div>
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDirectUserPicker(false);
+                  setDirectUserSearch('');
+                }}
+                className="p-1.5 text-slate-400 hover:text-white hover:bg-slate-800 rounded-xl transition-all"
+              >
+                <XCircle className="w-5 h-5" />
+              </button>
+            </div>
+
+            {/* Search filter */}
+            <div className="relative">
+              <Search className="w-4 h-4 text-slate-400 absolute right-3.5 top-1/2 -translate-y-1/2" />
+              <input
+                type="text"
+                value={directUserSearch}
+                onChange={(e) => setDirectUserSearch(e.target.value)}
+                placeholder="ابحث بالاسم، اسم المستخدم، أو رقم الجوال..."
+                className="w-full bg-slate-950 border border-slate-700 rounded-2xl pr-10 pl-4 py-2.5 text-xs text-white placeholder-slate-500 focus:outline-none focus:ring-2 focus:ring-amber-500/50"
+              />
+            </div>
+
+            {/* User List */}
+            <div className="flex-1 overflow-y-auto space-y-2 pr-1">
+              {(() => {
+                const filteredUsers = users.filter((u) => {
+                  const s = directUserSearch.toLowerCase().trim();
+                  if (!s) return true;
+                  return (
+                    u.name.toLowerCase().includes(s) ||
+                    u.username.toLowerCase().includes(s) ||
+                    (u.phone && u.phone.includes(s)) ||
+                    (u.role && u.role.toLowerCase().includes(s))
+                  );
+                });
+
+                if (filteredUsers.length === 0) {
+                  return (
+                    <div className="text-center py-8 text-xs text-slate-400">
+                      لا يوجد مستخدم يطابق البحث
+                    </div>
+                  );
+                }
+
+                return filteredUsers.map((u) => (
+                  <div
+                    key={u.id}
+                    className="bg-slate-950/60 border border-slate-800 hover:border-slate-700 p-3 rounded-2xl flex items-center justify-between gap-3 text-xs transition-all"
+                  >
+                    <div className="space-y-0.5">
+                      <div className="flex items-center gap-2">
+                        <span className="font-bold text-white text-sm">{u.name}</span>
+                        <span className="font-mono text-slate-400 text-[11px]">@{u.username}</span>
+                      </div>
+                      <div className="flex items-center gap-2 text-[10px] text-slate-400">
+                        <span
+                          className={`px-2 py-0.2 rounded-full font-bold border ${
+                            u.role === 'VENDOR'
+                              ? 'bg-emerald-500/20 text-emerald-300 border-emerald-500/30'
+                              : u.role === 'ADMIN'
+                              ? 'bg-sky-500/20 text-sky-300 border-sky-500/30'
+                              : 'bg-amber-500/20 text-amber-300 border-amber-500/30'
+                          }`}
+                        >
+                          {u.role === 'VENDOR' ? 'أسرة منتجة (مورد)' : u.role === 'ADMIN' ? 'مدير' : 'عميل'}
+                        </span>
+                        {u.phone && <span>الجوال: <strong className="font-mono text-slate-300">{u.phone}</strong></span>}
+                      </div>
+                    </div>
+
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setShowDirectUserPicker(false);
+                        setDirectUserSearch('');
+                        setSelectedUserForReset(u);
+                      }}
+                      className="bg-amber-500 hover:bg-amber-400 text-slate-950 font-black px-3 py-1.5 rounded-xl text-xs flex items-center gap-1 shadow-sm transition-all active:scale-95 cursor-pointer shrink-0"
+                    >
+                      <KeyRound className="w-3.5 h-3.5" />
+                      <span>تعيين كلمة المرور</span>
+                    </button>
+                  </div>
+                ));
+              })()}
+            </div>
+
+            <div className="pt-2 border-t border-slate-800 text-left">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowDirectUserPicker(false);
+                  setDirectUserSearch('');
+                }}
+                className="bg-slate-800 hover:bg-slate-700 text-slate-300 px-4 py-2 rounded-xl text-xs font-bold transition-all"
+              >
+                إغلاق
+              </button>
+            </div>
+          </div>
+        </div>
       )}
     </div>
   );

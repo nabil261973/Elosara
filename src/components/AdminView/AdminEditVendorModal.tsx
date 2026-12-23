@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Vendor, VendorStatus } from '../../types';
+import { isValidPhoneNumber } from '../../utils/phoneUtils';
 import {
   Store,
   X,
@@ -12,6 +13,7 @@ import {
   Ban,
   CheckCircle2,
   AlertTriangle,
+  AlertCircle,
   MapPin,
   Percent,
   CreditCard,
@@ -30,7 +32,16 @@ interface AdminEditVendorModalProps {
 }
 
 export const AdminEditVendorModal: React.FC<AdminEditVendorModalProps> = ({ vendor, onClose }) => {
-  const { updateVendorByAdmin, toggleVendorVisibility, toggleVendorContactVisibility, suspendVendor, reactivateVendor, categories } = useApp();
+  const {
+    updateVendorByAdmin,
+    checkPhoneDuplicate,
+    addToast,
+    toggleVendorVisibility,
+    toggleVendorContactVisibility,
+    suspendVendor,
+    reactivateVendor,
+    categories
+  } = useApp();
 
   const [name, setName] = useState(vendor.name);
   const [ownerName, setOwnerName] = useState(vendor.ownerName);
@@ -63,8 +74,28 @@ export const AdminEditVendorModal: React.FC<AdminEditVendorModalProps> = ({ vend
     }
   };
 
+  const phoneDupCheck = phone.trim()
+    ? checkPhoneDuplicate(phone.trim(), { excludeVendorId: vendor.id, context: 'UPDATE_VENDOR' })
+    : { isDuplicate: false };
+
   const handleSave = (e: React.FormEvent) => {
     e.preventDefault();
+
+    if (!phone.trim()) {
+      addToast('error', 'رقم الجوال مطلوب', 'يرجى إدخال رقم جوال للتواصل مع المورد');
+      return;
+    }
+
+    if (!isValidPhoneNumber(phone.trim())) {
+      addToast('error', 'رقم جوال غير صالح', 'يرجى كتابة رقم جوال صحيح مكون من 9 إلى 12 رقماً');
+      return;
+    }
+
+    if (phoneDupCheck.isDuplicate) {
+      addToast('error', 'رقم الجوال مسجل مسبقاً ⛔', phoneDupCheck.message || 'لا يمكن حفظ رقم جوال مسجل لمورد أو عميل آخر.');
+      return;
+    }
+
     updateVendorByAdmin(vendor.id, {
       name: name.trim(),
       ownerName: ownerName.trim(),
@@ -250,14 +281,41 @@ export const AdminEditVendorModal: React.FC<AdminEditVendorModalProps> = ({ vend
 
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             <div>
-              <label className="block text-slate-300 font-bold mb-1">رقم الجوال:</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-slate-300 font-bold">رقم الجوال:</label>
+                <span className="text-[10px] text-slate-500">(فريد)</span>
+              </div>
               <input
                 type="tel"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-xl px-3 py-2 text-white dir-ltr text-right"
+                placeholder="05xxxxxxxx"
+                className={`w-full bg-slate-950 border rounded-xl px-3 py-2 text-white dir-ltr text-right transition-colors ${
+                  phone.trim() && phoneDupCheck.isDuplicate
+                    ? 'border-rose-500 bg-rose-950/20'
+                    : phone.trim() && isValidPhoneNumber(phone.trim())
+                    ? 'border-emerald-500/80 bg-emerald-950/10'
+                    : 'border-slate-800'
+                }`}
               />
+
+              {phone.trim() && phoneDupCheck.isDuplicate && (
+                <div className="mt-1.5 p-2 rounded-xl bg-rose-950/60 border border-rose-500/50 flex items-start gap-1.5 text-rose-300 text-[10px]">
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-400 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">مكرر ⛔: </span>
+                    <span>{phoneDupCheck.message || 'مسجل مسبقاً لدى مورد أو عميل آخر.'}</span>
+                  </div>
+                </div>
+              )}
+
+              {phone.trim() && !phoneDupCheck.isDuplicate && isValidPhoneNumber(phone.trim()) && (
+                <div className="mt-1 flex items-center gap-1 text-emerald-400 text-[10px] font-bold">
+                  <CheckCircle2 className="w-3 h-3 text-emerald-400" />
+                  <span>الرقم متاح وصالح ✅</span>
+                </div>
+              )}
             </div>
 
             <div>

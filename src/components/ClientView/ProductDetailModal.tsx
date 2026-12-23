@@ -11,7 +11,8 @@ import {
   MessageSquare,
   Send,
   Sparkles,
-  Package
+  Package,
+  Flame
 } from 'lucide-react';
 import { motion } from 'motion/react';
 
@@ -63,6 +64,10 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             alt={product.name}
             className="w-full h-full object-cover"
             referrerPolicy="no-referrer"
+            onError={(e) => {
+              (e.currentTarget as HTMLImageElement).src =
+                'https://images.unsplash.com/photo-1546069901-ba9599a7e63c?auto=format&fit=crop&w=800&q=80';
+            }}
           />
           <div className="absolute inset-0 bg-gradient-to-t from-slate-950/80 via-transparent to-transparent" />
           
@@ -81,7 +86,28 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
-          
+          {/* Most Requested Banner */}
+          {product.rating >= 4.8 && (
+            <div className="bg-gradient-to-r from-amber-500/15 via-rose-500/10 to-amber-500/5 border border-amber-500/30 p-2.5 rounded-2xl flex items-center justify-between text-xs shadow-sm">
+              <div className="flex items-center gap-2">
+                <div className="w-7 h-7 rounded-xl bg-gradient-to-tr from-amber-500 to-rose-500 text-slate-950 flex items-center justify-center font-bold shrink-0 shadow">
+                  <Flame className="w-4 h-4 fill-slate-950" />
+                </div>
+                <div>
+                  <span className="font-extrabold text-xs text-amber-700 dark:text-amber-300 block">
+                    صنف من الأكثر طلباً في السوق 🔥
+                  </span>
+                  <span className="text-[10px] text-slate-500 dark:text-slate-400">
+                    حاز على إعجاب العملاء وتقييم عالي (+150 طلب هذا الشهر)
+                  </span>
+                </div>
+              </div>
+              <span className="bg-amber-500/20 text-amber-600 dark:text-amber-400 border border-amber-500/30 text-[10px] font-black px-2 py-0.5 rounded-full shrink-0">
+                موصى به ⭐
+              </span>
+            </div>
+          )}
+
           {/* Vendor Card */}
           <div className="bg-slate-50 dark:bg-slate-800/60 p-3 rounded-2xl border border-slate-200/80 dark:border-slate-700/60 flex items-center justify-between">
             <div className="flex items-center gap-3">
@@ -148,34 +174,50 @@ export const ProductDetailModal: React.FC<ProductDetailModalProps> = ({
             </p>
           </div>
 
-          {/* Quantity Controls & Add To Cart Button */}
-          <div className="bg-slate-900 text-white p-3.5 rounded-2xl flex items-center justify-between gap-3 shadow-lg">
-            <div className="flex items-center bg-slate-800 rounded-xl p-1 border border-slate-700">
+          {/* Quantity Controls & Add To Cart Button (Matching Screen 5) */}
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center justify-center gap-4 bg-[#F5EFE6] dark:bg-slate-800/60 p-2.5 rounded-2xl border border-[#EAE2D5] dark:border-slate-700 max-w-xs mx-auto">
               <button
+                type="button"
                 onClick={() => setQuantity(Math.max(1, quantity - 1))}
-                className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-extrabold flex items-center justify-center"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 hover:bg-slate-100 text-[#11231D] dark:text-white font-extrabold flex items-center justify-center shadow-xs cursor-pointer active:scale-95 text-base border border-[#EAE2D5]"
               >
                 -
               </button>
-              <span className="w-8 text-center font-bold text-sm">{quantity}</span>
+              <span className="w-10 text-center font-black text-base text-[#11231D] dark:text-white">{quantity}</span>
               <button
+                type="button"
                 onClick={() => setQuantity(quantity + 1)}
-                className="w-7 h-7 rounded-lg bg-slate-700 hover:bg-slate-600 font-extrabold flex items-center justify-center"
+                className="w-8 h-8 rounded-xl bg-white dark:bg-slate-700 hover:bg-slate-100 text-[#11231D] dark:text-white font-extrabold flex items-center justify-center shadow-xs cursor-pointer active:scale-95 text-base border border-[#EAE2D5]"
               >
                 +
               </button>
             </div>
 
             <button
+              type="button"
               onClick={() => {
                 addToCart(product, quantity);
                 onClose();
               }}
-              className="flex-1 bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-2.5 px-4 rounded-xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98"
+              className="w-full bg-[#113229] hover:bg-[#0A1F19] text-white font-black py-3.5 px-5 rounded-2xl text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer"
             >
               <ShoppingBag className="w-4 h-4" />
-              <span>إضافة للسلة ({product.price * quantity} ر.س)</span>
+              <span>أضف إلى السلة ({product.price * quantity} ر.س)</span>
             </button>
+
+            {/* Quality & Local Trust Badges (Matching Screen 5) */}
+            <div className="flex items-center justify-center gap-6 pt-2 text-xs font-bold text-[#5E6A64] dark:text-slate-300">
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#113229] text-base">🌿</span>
+                <span>منتج محلي</span>
+              </div>
+              <span className="text-[#EAE2D5]">|</span>
+              <div className="flex items-center gap-1.5">
+                <span className="text-[#C5A059] text-base">🛡️</span>
+                <span>جودة عالية</span>
+              </div>
+            </div>
           </div>
 
           {/* Reviews Section */}

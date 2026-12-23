@@ -185,10 +185,10 @@ export const CartDrawer: React.FC<CartDrawerProps> = ({
                 onClose();
                 onOpenCheckout();
               }}
-              className="w-full bg-amber-500 hover:bg-amber-400 text-slate-950 font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-amber-500/20 transition-all active:scale-98"
+              className="w-full bg-[#113229] hover:bg-[#0A1F19] text-white font-black py-3.5 px-4 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-md transition-all active:scale-98 cursor-pointer"
             >
               <CreditCard className="w-4 h-4" />
-              <span>متابعة الشراء والدفع للأسرة ({grandTotal} ر.س)</span>
+              <span>متابعة الدفع ({grandTotal} ر.س)</span>
             </button>
           </div>
         )}

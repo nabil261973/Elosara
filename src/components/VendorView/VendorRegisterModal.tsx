@@ -1,9 +1,10 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Vendor } from '../../types';
-import { Store, X, ShieldCheck, FileText, Building2, Phone, User, CheckCircle2, MapPin } from 'lucide-react';
+import { Store, X, ShieldCheck, FileText, Building2, Phone, User, CheckCircle2, AlertCircle, MapPin } from 'lucide-react';
 import { motion } from 'motion/react';
 import { LocationMap } from '../Common/LocationMap';
+import { isValidPhoneNumber } from '../../utils/phoneUtils';
 
 interface VendorRegisterModalProps {
   vendorToResubmit?: Vendor | null;
@@ -14,11 +15,11 @@ export const VendorRegisterModal: React.FC<VendorRegisterModalProps> = ({
   vendorToResubmit,
   onClose
 }) => {
-  const { categories, registerVendor, resubmitVendorApplication } = useApp();
+  const { categories, currentUser, checkPhoneDuplicate, addToast, registerVendor, resubmitVendorApplication } = useApp();
 
   const [name, setName] = useState(vendorToResubmit?.name || '');
   const [ownerName, setOwnerName] = useState(vendorToResubmit?.ownerName || '');
-  const [phone, setPhone] = useState(vendorToResubmit?.phone || '0501122334');
+  const [phone, setPhone] = useState(vendorToResubmit?.phone || currentUser?.phone || '');
   const [nationalIdOrCR, setNationalIdOrCR] = useState(vendorToResubmit?.nationalIdOrCR || 'FL-88776655');
   const [city, setCity] = useState(vendorToResubmit?.city || 'الرياض');
   const [address, setAddress] = useState(vendorToResubmit?.address || 'الرياض - حي الملقا - شارع حائل');
@@ -38,9 +39,36 @@ export const VendorRegisterModal: React.FC<VendorRegisterModalProps> = ({
     }
   };
 
+  const phoneDupCheck = phone.trim()
+    ? checkPhoneDuplicate(phone.trim(), {
+        excludeVendorId: vendorToResubmit?.id,
+        excludeUserId: currentUser?.id,
+        context: vendorToResubmit ? 'UPDATE_VENDOR' : 'REGISTER_VENDOR'
+      })
+    : { isDuplicate: false };
+
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
     if (!name.trim() || !ownerName.trim()) return;
+
+    if (!phone.trim()) {
+      addToast('error', 'رقم الجوال مطلوب', 'يرجى كتابة رقم جوال للتواصل مع المتجر');
+      return;
+    }
+
+    if (!isValidPhoneNumber(phone.trim())) {
+      addToast('error', 'رقم جوال غير صالح', 'يرجى إدخال رقم جوال صحيح مكون من 9 إلى 12 رقماً ويبدأ بـ 05');
+      return;
+    }
+
+    if (phoneDupCheck.isDuplicate) {
+      addToast(
+        'error',
+        'رقم الجوال مسجل مسبقاً ⛔',
+        phoneDupCheck.message || 'لا يمكن استخدام رقم جوال مسجل مسبقاً لدى مورد أو عميل آخر.'
+      );
+      return;
+    }
 
     if (vendorToResubmit) {
       resubmitVendorApplication(vendorToResubmit.id, {
@@ -142,14 +170,41 @@ export const VendorRegisterModal: React.FC<VendorRegisterModalProps> = ({
             </div>
 
             <div>
-              <label className="block text-[11px] text-slate-500 mb-1 font-bold">رقم الجوال للتواصل:</label>
+              <div className="flex items-center justify-between mb-1">
+                <label className="block text-[11px] text-slate-500 font-bold">رقم الجوال للتواصل:</label>
+                <span className="text-[10px] text-slate-400">(فريد وغير مكرر)</span>
+              </div>
               <input
                 type="tel"
                 required
                 value={phone}
                 onChange={(e) => setPhone(e.target.value)}
-                className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white"
+                placeholder="05xxxxxxxx"
+                className={`w-full bg-slate-50 dark:bg-slate-800 border rounded-xl px-3 py-2 text-slate-900 dark:text-white font-mono transition-colors ${
+                  phone.trim() && phoneDupCheck.isDuplicate
+                    ? 'border-rose-500 dark:border-rose-500 bg-rose-50 dark:bg-rose-950/20'
+                    : phone.trim() && isValidPhoneNumber(phone.trim())
+                    ? 'border-emerald-500 dark:border-emerald-500'
+                    : 'border-slate-200 dark:border-slate-700'
+                }`}
               />
+
+              {phone.trim() && phoneDupCheck.isDuplicate && (
+                <div className="mt-1.5 p-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 border border-rose-300 dark:border-rose-500/40 flex items-start gap-1.5 text-rose-700 dark:text-rose-300 text-[10px]">
+                  <AlertCircle className="w-3.5 h-3.5 text-rose-500 shrink-0 mt-0.5" />
+                  <div>
+                    <span className="font-bold">رقم الجوال مسجل مسبقاً ⛔: </span>
+                    <span>{phoneDupCheck.message || 'لا يمكن استخدام رقم جوال مسجل لدى مورد أو عميل آخر.'}</span>
+                  </div>
+                </div>
+              )}
+
+              {phone.trim() && !phoneDupCheck.isDuplicate && isValidPhoneNumber(phone.trim()) && (
+                <div className="mt-1 flex items-center gap-1 text-emerald-600 dark:text-emerald-400 text-[10px] font-bold">
+                  <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />
+                  <span>رقم الجوال متاح وجاهز للاعتماد للمتجر ✅</span>
+                </div>
+              )}
             </div>
           </div>
 

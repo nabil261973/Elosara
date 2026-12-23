@@ -1,8 +1,9 @@
 import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { Product } from '../../types';
-import { Package, X, Plus, CheckCircle2, Image, Clock, Tag } from 'lucide-react';
+import { Package, X, CheckCircle2 } from 'lucide-react';
 import { motion } from 'motion/react';
+import { ProductImageUploader } from './ProductImageUploader';
 
 interface VendorProductModalProps {
   productToEdit?: Product | null;
@@ -13,7 +14,7 @@ export const VendorProductModal: React.FC<VendorProductModalProps> = ({
   productToEdit,
   onClose
 }) => {
-  const { categories, activeVendor, activeVendorId, addProduct, updateProduct } = useApp();
+  const { categories, activeVendor, activeVendorId, addProduct, updateProduct, addToast } = useApp();
 
   const [name, setName] = useState(productToEdit?.name || '');
   const [description, setDescription] = useState(productToEdit?.description || '');
@@ -31,7 +32,32 @@ export const VendorProductModal: React.FC<VendorProductModalProps> = ({
     e.preventDefault();
     if (!name.trim() || !activeVendor) return;
 
+    if (activeVendor.status !== 'APPROVED') {
+      addToast(
+        'error',
+        'غير مصرح بإضافة منتجات',
+        'حساب المتجر ما زال قيد المراجعة والانتظار ولم يتم اعتماده من قبل مدير الموقع بعد.'
+      );
+      onClose();
+      return;
+    }
+
+    if (!image.trim()) {
+      addToast('error', 'صورة المنتج مطلوبة', 'يرجى رفع صورة للمنتج من جهازك أو إدخال رابط إنترنت');
+      return;
+    }
+
     if (productToEdit) {
+      if (activeVendor && productToEdit.vendorId !== activeVendor.id) {
+        addToast(
+          'error',
+          'ممنوع التعديل ⛔',
+          'لا تملك صلاحية تعديل هذا المنتج لأنه يتبع متجر مورد آخر.'
+        );
+        onClose();
+        return;
+      }
+
       updateProduct(productToEdit.id, {
         name: name.trim(),
         description: description.trim(),
@@ -61,22 +87,13 @@ export const VendorProductModal: React.FC<VendorProductModalProps> = ({
     onClose();
   };
 
-  const sampleImages = [
-    'https://images.unsplash.com/photo-1541544741938-0af808871cc0?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1509440159596-0249088772ff?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1604382355076-af4b0eb60143?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1558961363-fa8fdf82db35?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1606744888344-493238951221?auto=format&fit=crop&w=600&q=80',
-    'https://images.unsplash.com/photo-1596040033229-a9821ebd058d?auto=format&fit=crop&w=600&q=80'
-  ];
-
   return (
     <div className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
       <motion.div
         initial={{ opacity: 0, scale: 0.95 }}
         animate={{ opacity: 1, scale: 1 }}
         exit={{ opacity: 0, scale: 0.95 }}
-        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-lg w-full max-h-[90vh] overflow-y-auto shadow-2xl relative text-right p-5 space-y-4"
+        className="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-3xl max-w-2xl w-full max-h-[90vh] overflow-y-auto shadow-2xl relative text-right p-5 space-y-4"
       >
         <div className="flex items-center justify-between border-b border-slate-100 dark:border-slate-800 pb-3">
           <div className="flex items-center gap-2">
@@ -85,10 +102,11 @@ export const VendorProductModal: React.FC<VendorProductModalProps> = ({
             </div>
             <div>
               <h3 className="font-extrabold text-base text-slate-900 dark:text-white">
-                {productToEdit ? 'تعديل بيانات المنتج' : 'إضافة منتج جديد لمتجرك'}
+                {productToEdit ? 'تعديل بيانات وصورة المنتج' : 'إضافة منتج جديد لمتجرك'}
               </h3>
               <p className="text-xs text-slate-500 dark:text-slate-400">
                 الأسرة المنتجة: <span className="font-bold text-emerald-500">{activeVendor?.name}</span>
+                {productToEdit && ' • يمكنك تعديل الصورة والبيانات في أي وقت'}
               </p>
             </div>
           </div>
@@ -191,37 +209,19 @@ export const VendorProductModal: React.FC<VendorProductModalProps> = ({
             />
           </div>
 
-          {/* Image Selection */}
-          <div className="space-y-1">
-            <label className="block text-[11px] text-slate-500 font-bold">رابط صورة المنتج:</label>
-            <input
-              type="url"
-              required
-              value={image}
-              onChange={(e) => setImage(e.target.value)}
-              className="w-full bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-xl px-3 py-2 text-slate-900 dark:text-white dir-ltr text-xs"
-            />
-            <div className="flex items-center gap-1.5 overflow-x-auto pt-1">
-              <span className="text-[10px] text-slate-400 shrink-0">نماذج صور:</span>
-              {sampleImages.map((imgUrl, i) => (
-                <button
-                  key={i}
-                  type="button"
-                  onClick={() => setImage(imgUrl)}
-                  className="w-8 h-8 rounded-lg overflow-hidden border border-slate-300 dark:border-slate-700 shrink-0 hover:ring-2 hover:ring-emerald-500"
-                >
-                  <img src={imgUrl} alt="sample" className="w-full h-full object-cover" referrerPolicy="no-referrer" />
-                </button>
-              ))}
-            </div>
-          </div>
+          {/* Advanced Product Image Uploader (Device + Web URL + Presets) */}
+          <ProductImageUploader
+            currentImage={image}
+            onImageChange={(newImg) => setImage(newImg)}
+            label="صورة المنتج (رفع من جهازك أو رابط من الإنترنت مع إمكانية التعديل)"
+          />
 
           <button
             type="submit"
             className="w-full bg-emerald-600 hover:bg-emerald-500 text-white font-extrabold py-3 px-4 rounded-2xl text-xs sm:text-sm flex items-center justify-center gap-2 shadow-lg shadow-emerald-600/20 transition-all"
           >
             <CheckCircle2 className="w-4 h-4" />
-            <span>{productToEdit ? 'حفظ التعديلات' : 'نشر المنتج في المتجر'}</span>
+            <span>{productToEdit ? 'حفظ تعديلات المنتج والصورة' : 'نشر المنتج في المتجر'}</span>
           </button>
         </form>
       </motion.div>
