@@ -284,15 +284,44 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [dbStatus, setDbStatus] = useState<'connected' | 'connecting' | 'error'>('connecting');
   const [isSyncing, setIsSyncing] = useState<boolean>(false);
   const lastVersionRef = useRef<number>(0);
+  const consecutiveFailuresRef = useRef<number>(0);
+  const pollTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const pollingPausedRef = useRef<boolean>(false);
+  const isFetchingStateRef = useRef<boolean>(false);
+  const isMountedRef = useRef<boolean>(true);
+
+  const POLL_INTERVAL_MS = 3500;
+  const POLL_MAX_BACKOFF_MS = 60000;
+  const MAX_CONSECUTIVE_FAILURES = 5;
+
+  const clearPollTimer = () => {
+    if (pollTimeoutRef.current) {
+      clearTimeout(pollTimeoutRef.current);
+      pollTimeoutRef.current = null;
+    }
+  };
+
+  const registerSyncFailure = () => {
+    consecutiveFailuresRef.current += 1;
+    if (consecutiveFailuresRef.current >= MAX_CONSECUTIVE_FAILURES) {
+      pollingPausedRef.current = true;
+      clearPollTimer();
+    }
+  };
 
   // Fetch full state from PostgreSQL and sync local state
-  const fetchStateFromDb = async (silent = false) => {
+  const fetchStateFromDb = async (silent = false): Promise<boolean> => {
+    if (isFetchingStateRef.current) return false;
+    isFetchingStateRef.current = true;
     try {
       if (!silent) setIsSyncing(true);
       const res = await fetch('/api/state');
-      if (!res.ok) throw new Error('Failed to fetch state');
+      if (!res.ok) {
+        const err = new Error(`Failed to fetch state (${res.status})`);
+        throw err;
+      }
       const data = await res.json();
-      if (!data) return;
+      if (!data) return false;
 
       if (data.version) lastVersionRef.current = data.version;
 
@@ -328,41 +357,88 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         setPasswordResetRequests(data.passwordResetRequests);
       }
 
+      consecutiveFailuresRef.current = 0;
+      pollingPausedRef.current = false;
       setDbStatus('connected');
       isHydratedFromDb.current = true;
+      return true;
     } catch (err) {
-      console.warn('API sync warn:', err);
+      registerSyncFailure();
+      console.warn(
+        `API sync warn (${consecutiveFailuresRef.current}/${MAX_CONSECUTIVE_FAILURES}):`,
+        err
+      );
       setDbStatus('error');
+      return false;
     } finally {
+      isFetchingStateRef.current = false;
       setIsSyncing(false);
     }
   };
 
-  const refetchState = async () => {
-    await fetchStateFromDb(false);
+  const scheduleNextPoll = () => {
+    clearPollTimer();
+    if (!isMountedRef.current || pollingPausedRef.current) return;
+
+    const failures = consecutiveFailuresRef.current;
+    const delay =
+      failures === 0
+        ? POLL_INTERVAL_MS
+        : Math.min(POLL_INTERVAL_MS * Math.pow(2, failures), POLL_MAX_BACKOFF_MS);
+
+    pollTimeoutRef.current = setTimeout(async () => {
+      if (!isMountedRef.current || pollingPausedRef.current) return;
+      try {
+        const res = await fetch('/api/version');
+        if (!res.ok) {
+          registerSyncFailure();
+          if (res.status >= 500) {
+            setDbStatus('error');
+          }
+          scheduleNextPoll();
+          return;
+        }
+        const vData = await res.json();
+        consecutiveFailuresRef.current = 0;
+        if (vData?.version && vData.version !== lastVersionRef.current) {
+          lastVersionRef.current = vData.version;
+          await fetchStateFromDb(true);
+        }
+      } catch {
+        registerSyncFailure();
+      }
+      scheduleNextPoll();
+    }, delay);
   };
 
-  // Real-time synchronization across devices (Polling + Window Focus)
+  const refetchState = async () => {
+    consecutiveFailuresRef.current = 0;
+    pollingPausedRef.current = false;
+    clearPollTimer();
+    const ok = await fetchStateFromDb(false);
+    if (ok && isMountedRef.current) {
+      scheduleNextPoll();
+    }
+  };
+
+  // Real-time synchronization across devices (Polling with exponential backoff + Window Focus)
   useEffect(() => {
-    // 1. Initial hydration on mount
-    fetchStateFromDb(false);
+    isMountedRef.current = true;
 
-    // 2. Poll version every 3.5 seconds to detect changes from other devices/users
-    const interval = setInterval(() => {
-      fetch('/api/version')
-        .then((res) => (res.ok ? res.json() : null))
-        .then((vData) => {
-          if (vData?.version && vData.version !== lastVersionRef.current) {
-            lastVersionRef.current = vData.version;
-            fetchStateFromDb(true);
-          }
-        })
-        .catch(() => {});
-    }, 3500);
+    // 1. Initial hydration on mount, then start adaptive polling loop
+    fetchStateFromDb(false).finally(() => {
+      if (isMountedRef.current && !pollingPausedRef.current) {
+        scheduleNextPoll();
+      }
+    });
 
-    // 3. Auto-refresh when tab gains focus or user returns to screen
+    // 2. Auto-refresh when tab gains focus (only when polling is healthy and active)
     const handleVisibilityOrFocus = () => {
-      if (document.visibilityState === 'visible') {
+      if (
+        document.visibilityState === 'visible' &&
+        !pollingPausedRef.current &&
+        consecutiveFailuresRef.current === 0
+      ) {
         fetchStateFromDb(true);
       }
     };
@@ -371,17 +447,12 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     document.addEventListener('visibilitychange', handleVisibilityOrFocus);
 
     return () => {
-      clearInterval(interval);
+      isMountedRef.current = false;
+      clearPollTimer();
       window.removeEventListener('focus', handleVisibilityOrFocus);
-      document.removeEventListener('visibilitychange', handleFocusOrVisibility);
+      document.removeEventListener('visibilitychange', handleVisibilityOrFocus);
     };
   }, []);
-
-  const handleFocusOrVisibility = () => {
-    if (document.visibilityState === 'visible') {
-      fetchStateFromDb(true);
-    }
-  };
 
   // Sync current user to LocalStorage & enforce strict vendor isolation
   useEffect(() => {

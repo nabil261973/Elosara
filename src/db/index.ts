@@ -1,9 +1,6 @@
 import { drizzle, NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { Pool } from 'pg';
-import { Connector, IpAddressTypes, AuthTypes } from '@google-cloud/cloud-sql-connector';
 import * as schema from './schema';
-
-const connector = new Connector();
 
 let dbInstance: NodePgDatabase<typeof schema> | null = null;
 
@@ -37,7 +34,18 @@ export async function getDb(): Promise<NodePgDatabase<typeof schema>> {
     return dbInstance;
   }
 
-  // 3. Google Cloud SQL Connector fallback (Cloud Run IAM)
+  // Fail clearly on Vercel/external serverless when no DB URL is configured
+  if (process.env.VERCEL && !process.env.INSTANCE_CONNECTION_NAME) {
+    throw new Error(
+      'DATABASE_URL is not configured in Vercel Environment Variables. Please add DATABASE_URL (or POSTGRES_URL) and redeploy.'
+    );
+  }
+
+  // 3. Google Cloud SQL Connector fallback (Cloud Run IAM) — loaded lazily
+  const { Connector, IpAddressTypes, AuthTypes } = await import(
+    '@google-cloud/cloud-sql-connector'
+  );
+  const connector = new Connector();
   const instanceConnectionName =
     process.env.INSTANCE_CONNECTION_NAME ||
     'seraphic-domain-l83d0:europe-west3:ai-studio-60c80c86';

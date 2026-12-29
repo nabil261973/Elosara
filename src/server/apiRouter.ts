@@ -364,7 +364,12 @@ apiRouter.get('/health', async (_req, res) => {
 
 // Lightweight version check for cheap polling
 apiRouter.get('/version', (_req, res) => {
-  res.json({ version: stateVersion });
+  try {
+    res.json({ version: stateVersion });
+  } catch (err: any) {
+    console.error('Error returning version:', err);
+    res.status(500).json({ ok: false, error: 'Failed to read version' });
+  }
 });
 
 // Full state retrieval
@@ -1420,3 +1425,25 @@ apiRouter.post('/auth/reset-password-with-phone', async (req, res) => {
   }
 });
 
+// Router-level JSON error handler so unexpected errors never drop the serverless function
+apiRouter.use(
+  (
+    err: any,
+    _req: express.Request,
+    res: express.Response,
+    _next: express.NextFunction
+  ) => {
+    console.error('Unhandled apiRouter error:', err);
+    if (res.headersSent) {
+      return;
+    }
+    const status =
+      typeof err?.status === 'number' && err.status >= 400 && err.status < 600
+        ? err.status
+        : 500;
+    res.status(status).json({
+      ok: false,
+      error: err?.message || 'حدث خطأ غير متوقع في الخادم',
+    });
+  }
+);
