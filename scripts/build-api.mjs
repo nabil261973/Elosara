@@ -9,7 +9,7 @@ const rootDir = path.resolve(__dirname, '..');
 
 async function buildApi() {
   const outDir = path.join(rootDir, 'api');
-  const outFile = path.join(outDir, 'index.js');
+  const outFile = path.join(outDir, '_app.mjs');
 
   await mkdir(outDir, { recursive: true });
 
@@ -25,10 +25,10 @@ async function buildApi() {
     logLevel: 'info',
   });
 
-  console.log('Bundled Vercel API handler -> api/index.js');
+  console.log('Bundled Vercel API helper -> api/_app.mjs');
 }
 
 buildApi().catch((err) => {
-  console.error('Failed to bundle Vercel API handler:', err);
+  console.error('Failed to bundle Vercel API helper:', err);
   process.exit(1);
 });
