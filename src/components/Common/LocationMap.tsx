@@ -116,9 +116,9 @@ export const LocationMap: React.FC<LocationMapProps> = ({
       zoomControl: false
     });
 
-    // Dark styled OpenStreetMap Tile Layer
-    L.tileLayer('https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}{r}.png', {
-      attribution: '&copy; OpenStreetMap contributors &copy; CARTO',
+    // Free OpenStreetMap Tile Layer (no API key required)
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '&copy; OpenStreetMap contributors',
       maxZoom: 19
     }).addTo(map);
 
